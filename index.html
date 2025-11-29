@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Shop - Products</title>
+<style>
+body { margin:0; font-family: Arial, sans-serif; background:#f5f5f5; padding-top:70px; padding-bottom:70px; }
+header, footer { position:fixed; width:100%; background:#007bff; color:#fff; text-align:center; padding:15px 0; z-index:999; }
+header { top:0; }
+footer { bottom:0; }
+
+.container { display:grid; gap:20px; padding:20px; }
+/* Responsive Grid */
+@media (max-width: 600px) { .container { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width:601px) and (max-width:900px) { .container { grid-template-columns: repeat(4, 1fr); } }
+@media (min-width:901px) and (max-width:1200px) { .container { grid-template-columns: repeat(6, 1fr); } }
+@media (min-width:1201px) { .container { grid-template-columns: repeat(8, 1fr); } }
+
+.card { background:white; border-radius:10px; padding:10px; box-shadow:0 0 10px #ccc; display:flex; flex-direction:column; justify-content:space-between; }
+.card img { width:100%; height:150px; object-fit:cover; border-radius:10px; }
+.card h4 { margin:10px 0 5px; text-align:left; }
+.card .price { text-align:right; font-weight:bold; margin-bottom:10px; }
+.btn-group { display:flex; justify-content:space-between; margin-top:10px; }
+.btn { padding:8px 12px; border:none; border-radius:5px; cursor:pointer; color:#fff; font-weight:bold; }
+.add { background:#28a745; }
+.order { background:#ffc107; color:#000; }
+.btn:hover { opacity:0.9; }
+
+/* Cart Icon */
+#cartIcon { position:fixed; top:80px; right:20px; background:#ffc107; color:#000; padding:10px 15px; border-radius:50px; cursor:pointer; z-index:1000; font-weight:bold; }
+#cartCount { background:red; color:#fff; border-radius:50%; padding:2px 6px; font-size:12px; position:absolute; top:-5px; right:-5px; }
+
+/* Checkout Modal */
+#checkoutModal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); justify-content:center; align-items:center; }
+.checkout-box { background:white; padding:20px; border-radius:10px; max-width:600px; width:90%; max-height:90%; overflow-y:auto; }
+.checkout-box h3 { margin-top:0; }
+.checkout-box table { width:100%; border-collapse:collapse; margin-bottom:10px; }
+.checkout-box table th, .checkout-box table td { border:1px solid #ccc; padding:5px; text-align:center; }
+.checkout-box input, .checkout-box textarea { width:100%; padding:10px; margin:5px 0 10px; border:1px solid #ccc; border-radius:5px; }
+</style>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getFirestore, collection, addDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+const firebaseConfig = {
+    apiKey: "AIzaSyAcmF-FO3UN3AehEQlNvxFlZ8szv4D2nh0",
+    authDomain: "myshop-cd60a.firebaseapp.com",
+    projectId: "myshop-cd60a",
+    storageBucket: "myshop-cd60a.firebasestorage.app",
+    messagingSenderId: "1037480201126",
+    appId: "1:1037480201126:web:8355a36ad554e5fa245d67"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+let cart = [];
+
+// Product List
+const products = [
+  {name:"Jafran Shari", image:"https://shopbasebd.com/public/uploads/shop/products/1748173935_S_6.jpg", price:1700},
+  {name:"Branded Shari", image:"https://shopbasebd.com/public/uploads/shop/products/1748173935_S_5.jpg", price:1000},
+  {name:"Khimar Borka Set", image:"https://shopbasebd.com/public/uploads/shop/products/1736320127_S_1.jpg", price:1100},
+  {name:"Borka with Hijab", image:"https://shopbasebd.com/public/uploads/shop/products/1736320013_S_5.jpg", price:1500},
+  {name:"Product 5", image:"https://via.placeholder.com/200", price:700},
+  {name:"Product 6", image:"https://via.placeholder.com/200", price:1600},
+  {name:"Product 7", image:"https://via.placeholder.com/200", price:1400},
+  {name:"Product 8", image:"https://via.placeholder.com/200", price:1200},
+  {name:"Product 9", image:"https://via.placeholder.com/200", price:950},
+  {name:"Product 10", image:"https://via.placeholder.com/200", price:850},
+  {name:"Product 11", image:"https://via.placeholder.com/200", price:1300},
+  {name:"Product 12", image:"https://via.placeholder.com/200", price:1600},
+  {name:"Product 13", image:"https://via.placeholder.com/200", price:1150},
+  {name:"Product 14", image:"https://via.placeholder.com/200", price:900},
+  {name:"Product 15", image:"https://via.placeholder.com/200", price:1000},
+  {name:"Product 16", image:"https://via.placeholder.com/200", price:1200}
+];
+
+// Render Products
+const productGrid = document.getElementById('productGrid');
+products.forEach(p=>{
+  const card = document.createElement('div');
+  card.className='card';
+  card.innerHTML=`
+    <img src="${p.image}" alt="${p.name}">
+    <h4>${p.name}</h4>
+    <div class="price">${p.price} TK</div>
+    <div class="btn-group">
+      <button class="btn add" onclick="addToCart('${p.name}',${p.price},'${p.image}')">Cart</button>
+      <button class="btn order" onclick="orderNow('${p.name}',${p.price},'${p.image}')">Order</button>
+    </div>
+  `;
+  productGrid.appendChild(card);
+});
+
+// Cart Icon
+const cartIcon = document.getElementById('cartIcon');
+const cartCount = document.getElementById('cartCount');
+cartIcon.addEventListener('click',()=>{ openCheckout(); });
+
+// Add to Cart
+window.addToCart = (name, price, image) => {
+  const exist = cart.find(p=>p.name===name);
+  if(exist){ exist.quantity++; } else { cart.push({name, price, image, quantity:1}); }
+  updateCartCount();
+}
+
+// Order Now (single product)
+window.orderNow = (name, price, image) => {
+  cart = [{name, price, image, quantity:1}];
+  updateCartCount();
+  openCheckout();
+}
+
+// Update Cart Count
+function updateCartCount(){ 
+  let total=0; 
+  cart.forEach(p=> total+=p.quantity); 
+  cartCount.innerText=total;
+}
+
+// Open Checkout
+function openCheckout(){
+  document.getElementById('checkoutModal').style.display='flex';
+  renderCart();
+}
+
+// Close Checkout
+window.closeCheckout = () => { document.getElementById('checkoutModal').style.display='none'; };
+
+// Render Cart Table & Total
+function renderCart(){
+  const tbody = document.querySelector('#cartTable tbody');
+  tbody.innerHTML='';
+  let subtotal=0;
+  cart.forEach(p=>{
+    const row = document.createElement('tr');
+    row.innerHTML=`
+      <td><img src="${p.image}" width="50"></td>
+      <td>${p.name}</td>
+      <td>${p.price}</td>
+      <td><input type="number" min="1" value="${p.quantity}" style="width:50px;" onchange="updateQuantity('${p.name}',this.value)"></td>
+      <td>${p.price * p.quantity}</td>
+    `;
+    tbody.appendChild(row);
+    subtotal += p.price * p.quantity;
+  });
+
+  // Delivery Charge based on Address
+  const addressInput = document.getElementById('customerAddress');
+  let deliveryCharge = 0;
+  if(addressInput.value.trim().toLowerCase().includes("dhaka")){
+    deliveryCharge = 70;
+  } else if(addressInput.value.trim()!==""){
+    deliveryCharge = 130;
+  }
+
+  const total = subtotal + deliveryCharge;
+  document.getElementById('cartTotal').innerText = total;
+  document.getElementById('deliveryChargeDisplay').innerText = deliveryCharge;
+}
+
+// Update Quantity
+window.updateQuantity = (name, qty) => {
+  const item = cart.find(p=>p.name===name);
+  item.quantity = Number(qty);
+  renderCart();
+  updateCartCount();
+}
+
+// Update Total when Address changes
+document.getElementById('customerAddress').addEventListener('input', renderCart);
+
+// Checkout Submit
+document.getElementById('checkoutForm').addEventListener('submit', async(e)=>{
+  e.preventDefault();
+  const customerName = document.getElementById('customerName').value;
+  const customerPhone = document.getElementById('customerPhone').value;
+  const customerAddress = document.getElementById('customerAddress').value;
+
+  // Calculate delivery charge
+  let deliveryCharge = 0;
+  if(customerAddress.toLowerCase().includes("dhaka")) deliveryCharge = 70; else deliveryCharge = 130;
+
+  let totalPrice = 0;
+  cart.forEach(p => totalPrice += p.price * p.quantity);
+  totalPrice += deliveryCharge;
+
+  try{
+    await addDoc(collection(db,'orders'),{
+      name: customerName,
+      phone: customerPhone,
+      address: customerAddress,
+      products: cart,
+      deliveryCharge: deliveryCharge,
+      totalPrice: totalPrice,
+      status: 'Pending',
+      createdAt: new Date()
+    });
+    alert("Order submitted successfully!");
+    cart = [];
+    updateCartCount();
+    renderCart();
+    document.getElementById('checkoutForm').reset();
+    closeCheckout();
+  }catch(err){ alert("Error: "+err); }
+});
+</script>
+</head>
+<body>
+
+<header>My Shop - Amazing Products</header>
+
+<div class="container" id="productGrid"></div>
+
+<div id="cartIcon">Cart <span id="cartCount">0</span></div>
+
+<footer>© 2025 My Shop. All Rights Reserved</footer>
+
+<!-- Checkout Modal -->
+<div id="checkoutModal">
+  <div class="checkout-box">
+    <h3>Checkout</h3>
+    <table id="cartTable">
+      <thead>
+        <tr><th>Image</th><th>Name</th><th>Price</th><th>Qty</th><th>Total</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <h4>Delivery Charge: <span id="deliveryChargeDisplay">0</span> TK</h4>
+    <h4>Total: <span id="cartTotal">0</span> TK</h4>
+    <form id="checkoutForm">
+      <input type="text" id="customerName" placeholder="Full Name" required>
+      <input type="text" id="customerPhone" placeholder="Mobile Number" required>
+      <textarea id="customerAddress" placeholder="Full Address" required></textarea>
+      <button class="btn order" type="submit">Submit Order</button>
+      <button type="button" class="btn add" onclick="closeCheckout()">Cancel</button>
+    </form>
+  </div>
+</div>
+
+</body>
+</html>

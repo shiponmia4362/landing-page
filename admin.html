@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Admin Orders</title>
+  <style>
+    body { font-family: Arial; padding:20px; background:#eef0f4; }
+    h2 { text-align:center; margin-bottom:20px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:20px; }
+    @media (max-width: 600px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+
+    .card { background:white; padding:15px; border-radius:10px; box-shadow:0 0 10px #ccc; display:flex; flex-direction:column; align-items:center; position:relative; }
+    .card img { width:100%; max-width:150px; border-radius:10px; margin-bottom:10px; }
+    .card h3 { margin:5px 0; text-align:center; }
+    .card p { margin:3px 0; text-align:center; font-size:14px; }
+    .card .time { position:absolute; top:10px; right:10px; font-size:12px; color:#666; }
+
+    .btn { padding:5px 10px; border:none; cursor:pointer; border-radius:4px; margin-top:5px; }
+    .confirm { background:green; color:white; }
+    .delete { background:red; color:white; margin-left:5px; }
+
+    .statusTime { font-size:12px; color:#007bff; margin-top:5px; }
+
+    .product-box { border:1px solid #ccc; margin:5px; padding:5px; border-radius:5px; width:100%; text-align:center; }
+    .product-box img { width:80px; margin-bottom:5px; }
+  </style>
+</head>
+<body>
+
+<h2>All Orders (Realtime)</h2>
+<div id="ordersGrid" class="grid"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getFirestore, collection, onSnapshot, doc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+// Firebase Config
+const firebaseConfig = {
+  apiKey: "AIzaSyAcmF-FO3UN3AehEQlNvxFlZ8szv4D2nh0",
+  authDomain: "myshop-cd60a.firebaseapp.com",
+  projectId: "myshop-cd60a",
+  storageBucket: "myshop-cd60a.firebasestorage.app",
+  messagingSenderId: "1037480201126",
+  appId: "1:1037480201126:web:8355a36ad554e5fa245d67"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+const ordersGrid = document.getElementById("ordersGrid");
+
+// Format date-time
+function formatDateTime(timestamp){
+  const date = timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
+  return date.toLocaleString();
+}
+
+// Realtime listener
+onSnapshot(collection(db, "orders"), (snapshot) => {
+  ordersGrid.innerHTML = "";
+  snapshot.forEach((docData) => {
+    const order = docData.data();
+    const createdTime = order.createdAt ? formatDateTime(order.createdAt) : "";
+    const confirmedTime = order.confirmedAt ? formatDateTime(order.confirmedAt) : "";
+
+    // Products array
+    const productsHTML = order.products && order.products.length > 0 
+      ? order.products.map(p => `
+        <div class="product-box">
+          <img src="${p.image}" alt="${p.name}">
+          <p>Name: ${p.name}</p>
+          <p>Price: ${p.price} TK</p>
+          <p>Qty: ${p.quantity}</p>
+        </div>
+      `).join('')
+      : `<p>No products found</p>`;
+
+    ordersGrid.innerHTML += `
+      <div class="card">
+        <div class="time">Ordered: ${createdTime}</div>
+        <h3>Customer: ${order.name}</h3>
+        <p>Phone: ${order.phone}</p>
+        <p>Address: ${order.address}</p>
+        <div>${productsHTML}</div>
+        <p><b>Delivery Charge:</b> ${order.deliveryCharge || 0} TK</p>
+        <p><b>Total Price:</b> ${order.totalPrice || 0} TK</p>
+        <p><b>Status:</b> ${order.status}</p>
+        ${order.status==="Confirmed" ? `<p class="statusTime">Confirmed at: ${confirmedTime}</p>` : ""}
+        ${order.status!=="Confirmed" ? `<button class="btn confirm" onclick="updateStatus('${docData.id}','Confirmed')">Confirm</button>` : ""}
+        <button class="btn delete" onclick="deleteOrder('${docData.id}')">Delete</button>
+      </div>
+    `;
+  });
+});
+
+// Global functions
+window.updateStatus = async (id, status) => {
+  const confirmedAt = new Date();
+  await updateDoc(doc(db, "orders", id), { status, confirmedAt });
+  alert("Order status updated!");
+};
+
+window.deleteOrder = async (id) => {
+  if(confirm("Are you sure to delete this order?")){
+    await deleteDoc(doc(db, "orders", id));
+    alert("Order deleted!");
+  }
+};
+</script>
+
+</body>
+</html>
